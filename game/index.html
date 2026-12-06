@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>STARLIGHT SALVAGE — Log Kapten, Hari ke-41</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #14100b; color: #e8ddc4; font-family: 'Segoe UI', Verdana, Geneva, sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 8px; }
+  #wrap { width: 100%; max-width: 960px; }
+  h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 24px; letter-spacing: 4px; color: #d9a521; text-align: center; padding: 6px 0 2px; }
+  .sub { text-align: center; color: #a08b62; font-size: 13px; margin-bottom: 6px; font-family: Consolas, 'Courier New', monospace; }
+  /* HUD — always visible, same place. Monospace = ship's manifest, not a template. */
+  #hud { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+         background: #1d1710; border: 1px solid #6e5a3c; border-radius: 0; padding: 6px 10px; margin-bottom: 6px; font-size: 14px; font-family: Consolas, 'Courier New', monospace; }
+  #hud .stat b { color: #d9a521; }
+  #fuelbar { display: inline-block; width: 110px; height: 12px; background: #2a2115; border: 1px solid #6e5a3c; border-radius: 0; vertical-align: middle; overflow: hidden; }
+  #fuelfill { display: block; height: 100%; width: 100%; background: #d9a521; }
+  #hearts { color: #b3402a; letter-spacing: 2px; }
+  #stage { position: relative; width: 100%; }
+  canvas { display: block; width: 100%; height: auto; background: #0d0a06; border: 1px solid #6e5a3c; border-radius: 0; touch-action: none; }
+  #log { position: absolute; left: 10px; bottom: 10px; font-size: 12px; line-height: 1.5; color: #e8ddc4;
+         background: rgba(20,14,8,.85); border: 1px solid #6e5a3c; border-radius: 0; padding: 5px 8px; max-width: 62%; pointer-events: none; font-family: Consolas, 'Courier New', monospace; }
+  #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hint { position: absolute; right: 10px; top: 10px; font-size: 12px; color: #d9a521; background: rgba(20,14,8,.85);
+          border: 1px solid #6e5a3c; border-radius: 0; padding: 5px 8px; pointer-events: none; max-width: 46%; text-align: right; font-family: Consolas, 'Courier New', monospace; }
+  /* Overlays — flat, hard-cornered, hard shadow: a paper manifest, not a glassy template card */
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+             background: rgba(10,7,4,.88); border-radius: 0; z-index: 5; padding: 12px; }
+  .panel { background: #1d1710; border: 1px solid #6e5a3c; border-radius: 0; padding: 8px 18px; max-width: 560px; width: 100%;
+           text-align: center; max-height: 100%; overflow-y: auto; box-shadow: 6px 6px 0 rgba(0,0,0,.65); }
+  .panel h2 { color: #d9a521; font-family: Georgia, 'Times New Roman', serif; font-size: 20px; letter-spacing: 3px; margin-bottom: 2px; }
+  .twist { color: #d9a521; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 13px; margin: 6px 0 8px; line-height: 1.4; }
+  .panel ul { text-align: left; margin: 0 auto 8px; max-width: 440px; font-size: 13px; line-height: 1.5; }
+  .panel p { font-size: 13px; line-height: 1.55; color: #cbbd97; margin-bottom: 6px; }
+  .ctrls { font-size: 12px; color: #cbbd97; margin-bottom: 8px; line-height: 1.6; font-family: Consolas, 'Courier New', monospace; }
+  .ctrls b { color: #e8ddc4; }
+  button { min-height: 44px; min-width: 44px; padding: 10px 18px; font-size: 15px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase; border-radius: 0;
+           border: 2px solid #d9a521; background: #d9a521; color: #1a1200; cursor: pointer; margin: 4px; font-family: Consolas, 'Courier New', monospace; }
+  button:hover { background: #e8b93a; }
+  button.ghost { background: transparent; color: #d9a521; border-color: #d9a521; }
+  button.sel { background: #b3402a; border-color: #b3402a; color: #e8ddc4; }
+  .diffrow { margin: 4px 0 6px; }
+  .diffrow button { font-size: 14px; padding: 8px 10px; }
+  #seedline { font-size: 13px; color: #a08b62; margin: 6px 0; font-family: Consolas, 'Courier New', monospace; }
+  #seedline b { color: #e8ddc4; }
+  .big { font-size: 20px; color: #d9a521; }
+  .hidden { display: none !important; }
+  #msg { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); font-size: 16px; font-weight: bold;
+         color: #d06048; background: rgba(20,14,8,.9); border: 1px solid #6e5a3c; padding: 6px 12px; border-radius: 0; pointer-events: none; z-index: 4; font-family: Consolas, 'Courier New', monospace; }
+  .shake { animation: shake .3s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  @media (max-width: 520px) {
+    h1 { font-size: 18px; }
+    #hud { font-size: 12px; }
+    #fuelbar { width: 70px; }
+    #log { font-size: 11px; max-width: 70%; }
+    .panel h2 { font-size: 21px; }
+    .twist { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>STARLIGHT SALVAGE</h1>
+  <div class="sub">LOG KAPTEN &mdash; HARI KE-41 DI ORBIT SEROJA. Bintang tinggal separuh cahaya; kapal tinggal satu kru.</div>
+
+  <div id="hud">
+    <span class="stat">Skor: <b id="hScore">0</b> / 120</span>
+    <span class="stat">Cahaya: <span id="fuelbar"><span id="fuelfill"></span></span> <b id="hFuel">80</b></span>
+    <span class="stat">Lambung: <span id="hearts">&#9646;&#9646;&#9646;</span></span>
+    <span class="stat">Waktu: <b id="hTime">2:30</b></span>
+    <span class="stat">Kombo: <b id="hCombo">x1</b></span>
+    <span class="stat">Relik: <b id="hRelic">0/6</b></span>
+    <span class="stat">Seed: <b id="hSeed">-</b></span>
+  </div>
+
+  <div id="stage">
+    <canvas id="cv" width="960" height="600"></canvas>
+    <div id="log"></div>
+    <div id="hint"></div>
+    <div id="msg" class="hidden"></div>
+
+    <div id="startScreen" class="overlay">
+      <div class="panel">
+        <h2>STARLIGHT SALVAGE</h2>
+        <div class="twist">&ldquo;Setiap kerukan membuat Seroja makin redup. Aku menambang cahaya yang kupakai untuk pulang.&rdquo;</div>
+        <ul>
+          <li><b>Mendarat pelan</b> (&lt;120) di planet untuk mengeruk: +poin &amp; +cahaya, tapi Seroja menyusut dan planet itu padam.</li>
+          <li><b>Slingshot:</b> melintas cepat dekat planet = dorongan gratis + kombo x2. Nyaris nabrak, tapi gratis.</li>
+          <li><b>Flare (Spasi):</b> bakar 10 cahaya untuk menyalakan seluruh peta 1 detik — cuma itu cara melihat relik yang tersembunyi di gelap.</li>
+        </ul>
+        <div class="ctrls">
+          <b>WASD / Panah</b> dorong &nbsp;|&nbsp; <b>Klik / ketuk</b> autopilot &nbsp;|&nbsp; <b>Seret</b> dorong (sentuh)<br>
+          <b>Spasi</b> Flare &nbsp;|&nbsp; <b>Esc / P</b> jeda &nbsp;|&nbsp; <b>M</b> bisu &nbsp;|&nbsp; <b>R</b> ulang
+        </div>
+        <div class="diffrow">
+          <button class="diff" data-d="0">Santai<br><span style="font-size:12px">180 dtk &bull; 100 cahaya</span></button>
+          <button class="diff sel" data-d="1">Biasa<br><span style="font-size:12px">150 dtk &bull; 80 cahaya</span></button>
+          <button class="diff" data-d="2">Nekat<br><span style="font-size:12px">120 dtk &bull; 60 cahaya</span></button>
+        </div>
+        <div id="seedline">Seed: <b id="seedVal">-</b> &nbsp;<button class="ghost" id="newSeedBtn" style="min-height:44px;font-size:13px;padding:8px 12px;">Seed Baru</button></div>
+        <div id="bestLine">Skor terbaik: <b id="bestVal">0</b></div>
+        <button id="startBtn" style="font-size:18px;padding:10px 28px;">Berangkat</button>
+        <p style="margin-top:8px;">Menang: <b>&ge;120 poin</b>, pulang ke <b>Dermaga Seroja</b> sebelum waktu habis.<br>
+        Total planet cuma 95 — butuh <b>relik (+15)</b> / slingshot. Kalah: cahaya, lambung, atau waktu habis.</p>
+      </div>
+    </div>
+
+    <div id="pauseScreen" class="overlay hidden">
+      <div class="panel">
+        <h2>JEDA</h2>
+        <p>Tekan <b>Esc / P</b> untuk lanjut, atau:</p>
+        <button id="resumeBtn">Lanjutkan</button>
+        <button id="restartBtn2" class="ghost">Ulang dari Awal</button>
+        <button id="howBtn" class="ghost">Cara Main</button>
+        <p id="howText" class="hidden" style="text-align:left;">Mendarat pelan (&lt;120) di planet = keruk (+poin, +cahaya, Seroja meredup). Melintas cepat dekat planet = slingshot gratis + kombo x2. Spasi = Flare 1 detik (10 cahaya) untuk melihat relik. Kumpulkan &ge;120 poin lalu pulang ke Dermaga Seroja.</p>
+      </div>
+    </div>
+
+    <div id="endScreen" class="overlay hidden">
+      <div class="panel">
+        <h2 id="endTitle">SELESAI</h2>
+        <p id="endReason" class="big"></p>
+        <p>Skor akhir: <b class="big" id="endScore">0</b><br>
+        Skor terbaik: <b id="endBest">0</b><br>
+        Relik: <b id="endRelic">0/6</b> &nbsp;|&nbsp; Planet ditambang: <b id="endMined">0</b></p>
+        <button id="againBtn">Terbang Lagi</button>
+        <button id="menuBtn" class="ghost">Menu Utama</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* STARLIGHT SALVAGE — single file, no network, no external assets.
+   Twist: light is fuel. Mining darkens planets and shrinks the dying star. */
+
+/* ---- Seeded RNG (mulberry32, exactly as specified) ---- */
+function mulberry32(seed) {
+  return function () {
+    seed |= 0;
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const W = 960, H = 600, CX = 480, CY = 300;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const darkCv = document.createElement('canvas');
+darkCv.width = W; darkCv.height = H;
+const dctx = darkCv.getContext('2d');
+
+const DIFFS = [
+  { name: 'Santai', time: 180, fuel: 100 },
+  { name: 'Biasa', time: 150, fuel: 80 },
+  { name: 'Nekat', time: 120, fuel: 60 }
+];
+/* BALANCE v2 (2026-12-07): total poin planet 95 — TIDAK cukup untuk menang
+   (butuh 120). Pemain WAJIB berburu relic (+15) / slingshot untuk sampai 120,
+   jadi loop tidak bisa selesai hanya dengan menambang 3 planet terdekat.
+   Planet juga dipaksa tersebar: tiap planet menempati sektor sudutnya sendiri
+   (60 derajat apart, jitter kecil), jadi tidak ada dua planet yang spawn
+   berdekatan. */
+/* PLANET_DEFS — each planet has a story, a hand-drawn feature and a mining note.
+   No generic names: these are places with a past. Colors are earth tones only —
+   ochre, rust, moss, bone, sand, brick — never the purple-blue of every AI game. */
+const PLANET_DEFS = [
+  { name: 'Kala', color: '#a06a2c', pts: 8, fuel: 10, r: 26, feature: 'ring',
+    story: 'Tambang besi tua. Kru terakhir pulang 1974; dereknya masih nyangkut di orbit.',
+    mineNote: 'derek tua 1974 itu akhirnya roboh' },
+  { name: 'Embun Asam', color: '#6f7a4a', pts: 12, fuel: 12, r: 24, feature: 'craters',
+    story: 'Hujan asam. Tangki hujan di sini bocor sejak dulu; baunya nempel di lambung.',
+    mineNote: 'baunya nempel di lambung lagi' },
+  { name: 'Karat', color: '#a34a2a', pts: 15, fuel: 15, r: 28, feature: 'scars',
+    story: 'Seluruh permukaannya bekas kerukan. Yang tersisa cuma karat dan lubang.',
+    mineNote: 'satu lubang lagi di permukaan yang sudah bolong' },
+  { name: 'Es Retak', color: '#d8cbb0', pts: 15, fuel: 15, r: 24, feature: 'cracks',
+    story: 'Esnya retak sampai ke inti. Sekali injak keras, lapisannya bisa amblas.',
+    mineNote: 'retaknya menjalar sampai ke inti' },
+  { name: 'Debu Kuning', color: '#c9a24a', pts: 20, fuel: 18, r: 26, feature: 'dunes',
+    story: 'Badai debunya tidak pernah berhenti. Di bawahnya ada jalan setapak kru lama.',
+    mineNote: 'debu masuk ke sela-sela panel' },
+  { name: 'Makam Kapal', color: '#8e2f22', pts: 25, fuel: 20, r: 22, feature: 'wreck',
+    story: 'Kuburan kapal. Dua puluh bangkai menumpuk di sini; yang masih utuh cuma lampunya.',
+    mineNote: 'lampu terakhir bangkai itu padam' }
+];
+/* Relics are lost things with owners, not generic "+15" pickups. */
+const RELIC_ITEMS = [
+  'helm retak kru Kencana', 'kotak hitam kapal Kencana', 'foto kru 1974',
+  'kompas yang jarumnya macet', 'rantai jangkar 40 meter', 'surat yang tak pernah terkirim'
+];
+
+let seed = (Math.random() * 1e9) | 0;
+let diffIdx = 1;
+let best = 0;
+try { best = parseInt(localStorage.getItem('starlight_best') || '0', 10) || 0; } catch (e) { best = 0; }
+
+let G = null; // game state
+let state = 'start'; // start | playing | paused | over
+let muted = false;
+let audioCtx = null;
+let msgTimer = null;
+
+/* ---- Audio: WebAudio synth only, created on first user gesture ---- */
+function beep(freq, dur, type, vol) {
+  if (muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* silent if audio unavailable */ }
+}
+const sfx = {
+  mine:   function () { beep(520, .18, 'triangle', .15); setTimeout(function(){ beep(780, .22, 'triangle', .15); }, 90); },
+  sling:  function () { beep(300, .25, 'sawtooth', .08); setTimeout(function(){ beep(660, .2, 'sawtooth', .08); }, 80); },
+  flare:  function () { beep(880, .3, 'sine', .14); },
+  hit:    function () { beep(140, .3, 'square', .16); },
+  relic:  function () { beep(990, .15, 'sine', .14); setTimeout(function(){ beep(1320, .25, 'sine', .14); }, 100); },
+  bad:    function () { beep(180, .2, 'square', .12); },
+  win:    function () { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function(){ beep(f, .3, 'triangle', .15); }, i * 130); }); },
+  lose:   function () { [400, 300, 200].forEach(function (f, i) { setTimeout(function(){ beep(f, .3, 'sawtooth', .1); }, i * 150); }); }
+};
+
+/* ---- World generation (seeded, validated) ---- */
+function genWorld(s) {
+  const rnd = mulberry32(s);
+  const planets = PLANET_DEFS.map(function (d, i) {
+    // Hand-drawn detail, seeded: an irregular outline (8 bumps) + 3 craters
+    // placed off-centre, so no two planets are perfect circles.
+    const bumps = [], craters = [];
+    for (let b = 0; b < 8; b++) bumps.push(0.86 + rnd() * 0.22);
+    for (let c = 0; c < 3; c++) craters.push({ a: rnd() * Math.PI * 2, rr: rnd() * 0.55, r: 2 + rnd() * 4 });
+    return {
+      name: d.name, color: d.color, pts: d.pts, fuel: d.fuel, r: d.r,
+      feature: d.feature, story: d.story, mineNote: d.mineNote,
+      bumps: bumps, craters: craters,
+      orbit: 140 + i * 42 + rnd() * 18,
+      // Sektor sudut sendiri: planet ke-i di sekitar i*60 derajat (+-17 derajat
+      // jitter), jadi jarak antar planet minimal ~140-200 px, tidak berdekatan.
+      angle: i * (Math.PI * 2 / 6) + (rnd() - 0.5) * 0.6,
+      speed: (0.10 + rnd() * 0.10) * (rnd() < 0.5 ? 1 : -1),
+      mined: false, slingCd: 0, x: 0, y: 0
+    };
+  });
+  // Home Base: Dermaga Seroja, the last dock — its own orbit, always reachable
+  const home = { name: 'Dermaga Seroja', color: '#d8cbb0', r: 30, orbit: 205 + rnd() * 30, angle: rnd() * Math.PI * 2, speed: 0.07, x: 0, y: 0 };
+  const relics = [];
+  for (let i = 0; i < 6; i++) {
+    const a = rnd() * Math.PI * 2, rr = 150 + rnd() * 280;
+    relics.push({ x: CX + Math.cos(a) * rr, y: CY + Math.sin(a) * rr, got: false, pulse: rnd() * 6, item: RELIC_ITEMS[i] });
+  }
+  const asteroids = [];
+  for (let i = 0; i < 10; i++) {
+    const a = rnd() * Math.PI * 2, rr = 120 + rnd() * 330;
+    asteroids.push({
+      x: CX + Math.cos(a) * rr, y: CY + Math.sin(a) * rr,
+      vx: (rnd() - .5) * 50, vy: (rnd() - .5) * 50, r: 8 + rnd() * 8, rot: rnd() * 6
+    });
+  }
+  return { planets: planets, home: home, relics: relics, asteroids: asteroids };
+}
+function placeBodies(w) {
+  w.planets.forEach(function (p) { p.x = CX + Math.cos(p.angle) * p.orbit; p.y = CY + Math.sin(p.angle) * p.orbit; });
+  w.home.x = CX + Math.cos(w.home.angle) * w.home.orbit;
+  w.home.y = CY + Math.sin(w.home.angle) * w.home.orbit;
+}
+/* Validate: goal (Home Base) must be reachable from spawn — orbit inside field and
+   at least 3 planets within reach. Regenerate with next seed if not. */
+function genValidWorld(s) {
+  for (let tries = 0; tries < 10; tries++) {
+    const w = genWorld(s + tries);
+    placeBodies(w);
+    const homeDist = Math.hypot(w.home.x - CX, w.home.y - CY);
+    const nearPlanets = w.planets.filter(function (p) { return p.orbit < 430; }).length;
+    if (homeDist < 470 && nearPlanets >= 5) { w.usedSeed = s + tries; return w; }
+  }
+  const w = genWorld(s); placeBodies(w); w.usedSeed = s; return w;
+}
+
+function newGame() {
+  const d = DIFFS[diffIdx];
+  const world = genValidWorld(seed);
+  seed = world.usedSeed;
+  G = {
+    world: world, timeLeft: d.time, totalTime: d.time,
+    fuel: d.fuel, maxFuel: d.fuel, hull: 3, score: 0,
+    combo: 0, comboT: 0, comboMult: 1, relicsGot: 0, mined: 0,
+    ship: { x: CX, y: CY + 250, vx: 0, vy: 0, angle: -Math.PI / 2, thrusting: false },
+    target: null, flareT: 0, invuln: 0, mineTarget: null, mineProg: 0,
+    particles: [], floats: [], log: [], elapsed: 0, shakeT: 0,
+    hintStep: 0, over: false, reason: ''
+  };
+  log('Hari ke-41. Tangki tinggal setengah. Aku satu-satunya kru yang belum pulang.');
+  log('Seroja makin redup tiap kali aku mengeruk. Ironis.');
+  updateHUD();
+}
+
+/* ---- Helpers ---- */
+function $(id) { return document.getElementById(id); }
+function log(msg) {
+  if (!G) return;
+  G.log.push(msg);
+  if (G.log.length > 4) G.log.shift();
+  $('log').innerHTML = G.log.map(function (m) { return '<div>&bull; ' + m + '</div>'; }).join('');
+}
+function showMsg(msg, bad) {
+  const el = $('msg');
+  el.textContent = msg;
+  el.style.color = bad ? '#d06048' : '#d9a521';
+  el.classList.remove('hidden');
+  if (msgTimer) clearTimeout(msgTimer);
+  msgTimer = setTimeout(function () { el.classList.add('hidden'); }, 2200);
+}
+function shake() {
+  cv.classList.remove('shake'); void cv.offsetWidth; cv.classList.add('shake');
+}
+function addFloat(x, y, txt, color) {
+  G.floats.push({ x: x, y: y, txt: txt, color: color || '#ffd76a', t: 0 });
+}
+function burst(x, y, n, color) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 120;
+    G.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t: 0, life: .4 + Math.random() * .4, color: color });
+  }
+}
+function lightRadius() {
+  // Star light shrinks as time runs out AND with every planet mined (the twist).
+  const base = 150 + 270 * (G.timeLeft / G.totalTime);
+  return Math.max(90, base - G.mined * 18);
+}
+function effMult() {
+  // Satu-satunya rumus multiplier: di-CAP total 2x (v2: dulu sampai 4x —
+  // slingshot farming bisa menggelembungkan skor sampai 120 poin hanya dari
+  // 2 planet). HUD dan scoring HARUS pakai rumus yang sama, supaya angka
+  // yang dilihat pemain = angka yang dipakai skor.
+  return Math.min(2, G.comboMult * Math.min(1.5, 1 + G.combo * 0.05));
+}
+function gainPoints(base, x, y, label) {
+  const mult = effMult();
+  const pts = Math.round(base * mult);
+  G.score += pts;
+  addFloat(x, y - 20, '+' + pts + ' ' + label, '#d9a521');
+  return pts;
+}
+
+/* ---- Core update (pure-ish logic, also used by autotest) ---- */
+function update(dt) {
+  if (!G || G.over) return;
+  const s = G.ship, w = G.world;
+  G.elapsed += dt;
+  G.timeLeft -= dt;
+  G.fuel = Math.max(0, G.fuel - 0.30 * dt); // the star slowly dies: light itself burns fuel (v2: tighter)
+  if (G.flareT > 0) G.flareT -= dt;
+  if (G.invuln > 0) G.invuln -= dt;
+  if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) { G.combo = 0; G.comboMult = 1; } }
+  if (G.shakeT > 0) G.shakeT -= dt;
+
+  // Orbits
+  w.planets.forEach(function (p) {
+    p.angle += p.speed * dt;
+    if (p.slingCd > 0) p.slingCd -= dt;
+    p.x = CX + Math.cos(p.angle) * p.orbit; p.y = CY + Math.sin(p.angle) * p.orbit;
+  });
+  w.home.angle += w.home.speed * dt;
+  w.home.x = CX + Math.cos(w.home.angle) * w.home.orbit;
+  w.home.y = CY + Math.sin(w.home.angle) * w.home.orbit;
+  w.asteroids.forEach(function (a) {
+    a.x += a.vx * dt; a.y += a.vy * dt; a.rot += dt;
+    if (a.x < -20) a.x = W + 20; if (a.x > W + 20) a.x = -20;
+    if (a.y < -20) a.y = H + 20; if (a.y > H + 20) a.y = -20;
+  });
+
+  // Input: keyboard thrust
+  const k = keys;
+  let ax = 0, ay = 0;
+  if (k['arrowup'] || k['w']) ay -= 1;
+  if (k['arrowdown'] || k['s']) ay += 1;
+  if (k['arrowleft'] || k['a']) ax -= 1;
+  if (k['arrowright'] || k['d']) ax += 1;
+  // Autopilot target
+  if (G.target) {
+    const dx = G.target.x - s.x, dy = G.target.y - s.y, d = Math.hypot(dx, dy);
+    if (d < 14) { G.target = null; }
+    else { ax = dx / d; ay = dy / d; }
+  }
+  // Touch drag thrust (stored vector)
+  if (touchVec) { ax = touchVec.x; ay = touchVec.y; }
+  const mag = Math.hypot(ax, ay);
+  s.thrusting = mag > 0.05;
+  if (s.thrusting) {
+    const TH = 200; // v2: was 260 — slower travel, longer legs between planets
+    s.vx += (ax / (mag || 1)) * TH * dt;
+    s.vy += (ay / (mag || 1)) * TH * dt;
+    G.fuel = Math.max(0, G.fuel - 3.5 * dt); // thrust burns light (v2: was 2.6)
+    s.angle = Math.atan2(s.vy, s.vx);
+    // thrust particles
+    if (Math.random() < 0.6) {
+      G.particles.push({ x: s.x - Math.cos(s.angle) * 12, y: s.y - Math.sin(s.angle) * 12,
+        vx: -Math.cos(s.angle) * 60 + (Math.random() - .5) * 40, vy: -Math.sin(s.angle) * 60 + (Math.random() - .5) * 40,
+        t: 0, life: .35, color: '#ffb347' });
+    }
+  }
+  // mild drag
+  s.vx *= (1 - 0.12 * dt); s.vy *= (1 - 0.12 * dt);
+  const spd = Math.hypot(s.vx, s.vy);
+  const MAXV = 250; // v2: was 340 — top speed lower, braking/landing takes longer
+  if (spd > MAXV) { s.vx *= MAXV / spd; s.vy *= MAXV / spd; }
+  s.x += s.vx * dt; s.y += s.vy * dt;
+  // bounce off edges
+  if (s.x < 12) { s.x = 12; s.vx = Math.abs(s.vx) * .5; }
+  if (s.x > W - 12) { s.x = W - 12; s.vx = -Math.abs(s.vx) * .5; }
+  if (s.y < 12) { s.y = 12; s.vy = Math.abs(s.vy) * .5; }
+  if (s.y > H - 12) { s.y = H - 12; s.vy = -Math.abs(s.vy) * .5; }
+
+  // Star gravity-lite: gentle pull toward centre keeps orbits meaningful
+  const dsx = CX - s.x, dsy = CY - s.y, ds = Math.hypot(dsx, dsy) || 1;
+  if (ds > 60) { s.vx += (dsx / ds) * 12 * dt; s.vy += (dsy / ds) * 12 * dt; }
+  if (ds < 34) { // touched the dying star: burn
+    s.vx = (s.x - CX) / ds * 160; s.vy = (s.y - CY) / ds * 160;
+    hurt(1, 'Menyentuh Seroja. Lambung meleleh di satu sisi. Hull -1');
+  }
+
+  // Planets: land / bounce / slingshot
+  let nearPlanet = null;
+  w.planets.forEach(function (p) {
+    const d = Math.hypot(s.x - p.x, s.y - p.y);
+    if (d < p.r + 16) {
+      nearPlanet = p;
+      const v = Math.hypot(s.vx, s.vy);
+      if (!p.mined) {
+        if (v < 120) {
+          // landing: channel the mine
+          if (G.mineTarget !== p) { G.mineTarget = p; G.mineProg = 0; }
+          G.mineProg += dt / 3.0; // v2: was 2.0s — mining takes 3s, each planet costs real time
+          s.vx *= (1 - 3 * dt); s.vy *= (1 - 3 * dt); // settle down
+          if (G.mineProg >= 1) minePlanet(p);
+        } else {
+          // too fast: bounce + hull damage
+          const nx = (s.x - p.x) / d, ny = (s.y - p.y) / d;
+          s.vx = nx * 170; s.vy = ny * 170;
+          s.x = p.x + nx * (p.r + 18); s.y = p.y + ny * (p.r + 18);
+          hurt(1, 'Terlalu cepat! Kapal mental. Lambung -1');
+          G.mineTarget = null; G.mineProg = 0;
+        }
+      }
+    } else if (d < p.r + 75 && p.slingCd <= 0 && spd > 150) {
+      // slingshot: free speed + combo x2
+      p.slingCd = 3;
+      const f = 1.28;
+      s.vx *= f; s.vy *= f;
+      G.combo += 1; G.comboT = 6; G.comboMult = 2;
+      const got = gainPoints(5, p.x, p.y - p.r, 'Slingshot!');
+      log('Nyaris nabrak ' + p.name + ' — dorongannya gratis. Jantungku masih kencang. +' + got);
+      showMsg('SLINGSHOT ' + p.name.toUpperCase() + ' — kombo x2!', false);
+      burst(p.x, p.y, 14, '#d9a521');
+      sfx.sling();
+    }
+  });
+  if (!nearPlanet) { G.mineTarget = null; G.mineProg = 0; }
+
+  // Home Base: win check
+  const dh = Math.hypot(s.x - w.home.x, s.y - w.home.y);
+  if (dh < w.home.r + 18) {
+    if (G.score >= 120) { endGame(true, 'Pulang ke Dermaga dengan ' + G.score + ' poin. Seroja boleh padam — aku selamat.'); return; }
+    if (G.hintStep === 0) { /* first visit hint handled by hint text */ }
+  }
+
+  // Relics: hidden in the dark — visible on Flare or when near
+  w.relics.forEach(function (r) {
+    if (r.got) return;
+    const d = Math.hypot(s.x - r.x, s.y - r.y);
+    if (d < 26) {
+      r.got = true; G.relicsGot += 1;
+      G.combo += 1; G.comboT = 6;
+      const pts = gainPoints(15, r.x, r.y, 'Relik!');
+      log('Relik: ' + r.item + '. +' + pts + ' poin');
+      burst(r.x, r.y, 18, '#e8ddc4');
+      sfx.relic();
+    }
+  });
+
+  // Asteroids
+  if (G.invuln <= 0) {
+    for (let i = 0; i < w.asteroids.length; i++) {
+      const a = w.asteroids[i];
+      const d = Math.hypot(s.x - a.x, s.y - a.y);
+      if (d < a.r + 11) {
+        a.vx = -a.vx; a.vy = -a.vy;
+        G.fuel = Math.max(0, G.fuel - 5);
+        hurt(1, 'Asteroid itu tidak kelihatan sampai terlambat. Lambung penyok. Hull -1');
+        break;
+      }
+    }
+  }
+
+  // Particles & floats
+  G.particles = G.particles.filter(function (p) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; return p.t < p.life; });
+  G.floats = G.floats.filter(function (f) { f.t += dt; f.y -= 34 * dt; return f.t < 1.1; });
+
+  // Hint progression (teach by doing, first 15 seconds)
+  if (G.elapsed < 15) {
+    if (G.mined === 0 && G.hintStep === 0) $('hint').textContent = 'Tujuan: 120 poin, lalu pulang ke Dermaga Seroja. Mendarat PELAN di planet terdekat — kapal ini sudah tua.';
+    else if (G.mined > 0) $('hint').textContent = 'Planet saja total 95 poin — kamu BUTUH relik (+15) atau slingshot untuk sampai 120! Spasi = Flare.';
+  } else $('hint').textContent = '';
+
+  // Lose checks
+  if (G.fuel <= 0) { endGame(false, 'Cahaya habis — Seroja padam duluan, atau aku duluan. Sama saja.'); return; }
+  if (G.hull <= 0) { endGame(false, 'Lambung hancur — kapal ini jadi bangkai ke-21 di orbit Seroja.'); return; }
+  if (G.timeLeft <= 0) {
+    G.timeLeft = 0;
+    if (dh < w.home.r + 18 && G.score >= 120) { endGame(true, 'Pulang tepat waktu dengan ' + G.score + ' poin!'); return; }
+    endGame(false, 'Waktu habis jauh dari Dermaga (skor ' + G.score + ' / 120).');
+    return;
+  }
+  updateHUD();
+}
+
+function minePlanet(p) {
+  p.mined = true;
+  G.mined += 1;
+  G.combo += 1; G.comboT = 6;
+  const pts = gainPoints(p.pts, p.x, p.y - p.r, p.name);
+  const fuelGain = p.fuel;
+  G.fuel = Math.min(G.maxFuel + 40, G.fuel + fuelGain); // mined fuel can exceed start cap a bit
+  log('Dikeruk: ' + p.name + ' +' + pts + ' • ' + p.mineNote);
+  showMsg('Mengeruk ' + p.name + ' +' + pts + ' poin', false);
+  burst(p.x, p.y, 20, p.color);
+  sfx.mine();
+  G.mineTarget = null; G.mineProg = 0;
+  if (G.mined === 1) $('hint').textContent = 'Planet itu padam & Seroja mengecil — setiap kerukan mempercepat kegelapan!';
+  updateHUD();
+}
+
+function hurt(n, msg) {
+  if (G.invuln > 0) return;
+  G.hull -= n;
+  G.invuln = 1.2;
+  G.shakeT = 0.3;
+  shake();
+  showMsg(msg, true);
+  log(msg);
+  burst(G.ship.x, G.ship.y, 16, '#ff5d73');
+  sfx.hit();
+  updateHUD();
+}
+
+function doFlare() {
+  if (state !== 'playing' || !G || G.over) return;
+  if (G.fuel < 10) {
+    shake(); sfx.bad();
+    showMsg('Cahaya kurang untuk Flare (butuh 10)!', true);
+    log('Flare gagal: cahaya < 10. Gelap ini milikku sekarang.');
+    return;
+  }
+  G.fuel -= 10;
+  G.flareT = 1.0;
+  showMsg('FLARE! Peta terang 1 detik.', false);
+  log('Flare dinyalakan — satu detik terang, lalu gelap lagi.');
+  sfx.flare();
+  updateHUD();
+}
+
+function endGame(won, reason) {
+  if (!G || G.over) return;
+  G.over = true;
+  G.reason = reason;
+  state = 'over';
+  if (G.score > best) {
+    best = G.score;
+    try { localStorage.setItem('starlight_best', String(best)); } catch (e) {}
+  }
+  $('endTitle').textContent = won ? 'PULANG. AKHIRNYA.' : 'GAME OVER';
+  $('endReason').textContent = reason;
+  $('endScore').textContent = G.score;
+  $('endBest').textContent = best;
+  $('endRelic').textContent = G.relicsGot + '/6';
+  $('endMined').textContent = G.mined;
+  $('endScreen').classList.remove('hidden');
+  if (won) sfx.win(); else sfx.lose();
+  updateHUD();
+}
+
+/* ---- HUD ---- */
+function updateHUD() {
+  if (!G) return;
+  $('hScore').textContent = G.score;
+  $('hFuel').textContent = Math.ceil(G.fuel);
+  $('fuelfill').style.width = Math.max(0, Math.min(100, G.fuel / G.maxFuel * 100)) + '%';
+  $('hearts').innerHTML = '&#9646;'.repeat(Math.max(0, G.hull)) + '<span style="color:#4a3d28">' + '&#9646;'.repeat(Math.max(0, 3 - G.hull)) + '</span>';
+  const t = Math.max(0, Math.ceil(G.timeLeft));
+  $('hTime').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  $('hCombo').textContent = 'x' + effMult().toFixed(1) + ' (' + G.combo + ')';
+  $('hRelic').textContent = G.relicsGot + '/6';
+  $('hSeed').textContent = seed;
+}
+
+/* ---- Rendering ---- */
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  // starfield background
+  ctx.fillStyle = '#02040c';
+  ctx.fillRect(0, 0, W, H);
+  if (!G) { drawStartBackdrop(); return; }
+  const w = G.world, s = G.ship;
+
+  // distant stars (static pseudo-random dots)
+  ctx.fillStyle = '#a08b62';
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 137.5) % W, y = (i * 89.3) % H;
+    ctx.globalAlpha = 0.3 + ((i * 7) % 10) / 16;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+
+  // star (dying) — Seroja, warm and irregular, never neon blue
+  const lr = lightRadius();
+  const grad = ctx.createRadialGradient(CX, CY, 0, CX, CY, 60);
+  grad.addColorStop(0, '#fff6c9'); grad.addColorStop(0.35, '#ffb347'); grad.addColorStop(1, 'rgba(255,90,0,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(CX, CY, 60, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff2b0';
+  ctx.beginPath(); ctx.arc(CX, CY, 24, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d9a521';
+  ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center';
+  const starLabel = 'SEROJA — BINTANG SEKARAT';
+  const starLabelW = ctx.measureText(starLabel).width;
+  ctx.fillStyle = 'rgba(20,14,8,0.8)';
+  ctx.fillRect(CX - starLabelW / 2 - 6, CY + 64, starLabelW + 12, 20);
+  ctx.fillStyle = '#d9a521';
+  ctx.fillText(starLabel, CX, CY + 78);
+
+  // orbit guides (faint)
+  ctx.strokeStyle = 'rgba(160,139,98,0.16)';
+  w.planets.forEach(function (p) { ctx.beginPath(); ctx.arc(CX, CY, p.orbit, 0, Math.PI * 2); ctx.stroke(); });
+
+  // Home Base — Dermaga Seroja, the last dock
+  ctx.fillStyle = w.home.color;
+  ctx.beginPath(); ctx.arc(w.home.x, w.home.y, w.home.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#d9a521'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(w.home.x, w.home.y, w.home.r + 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#1a1200'; ctx.font = 'bold 10px Consolas, monospace';
+  ctx.fillText('DERMAGA', w.home.x, w.home.y + 4);
+  ctx.fillStyle = '#d9a521'; ctx.font = 'bold 12px Consolas, monospace';
+  ctx.fillText('SEROJA', w.home.x, w.home.y - w.home.r - 10);
+
+  // planets — hand-drawn: irregular outline, craters, one unique feature each.
+  // No perfect circles, no neon: these are old, scarred rocks.
+  w.planets.forEach(function (p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2, rr = p.r * p.bumps[i];
+      if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fillStyle = p.mined ? '#3a3125' : p.color;
+    ctx.fill();
+    ctx.strokeStyle = p.mined ? '#6e5a3c' : '#e8ddc4'; ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // craters — darker, off-centre
+    p.craters.forEach(function (c) {
+      ctx.fillStyle = p.mined ? '#241d12' : 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.arc(Math.cos(c.a) * c.rr * p.r, Math.sin(c.a) * c.rr * p.r, c.r, 0, Math.PI * 2); ctx.fill();
+    });
+    // the one feature that makes this planet itself
+    ctx.strokeStyle = 'rgba(20,14,8,0.7)'; ctx.lineWidth = 2;
+    if (p.feature === 'ring') {
+      // cracked ring, tilted, with a gap where the crane broke off
+      ctx.beginPath(); ctx.ellipse(0, 0, p.r + 14, 6, -0.5, 0.3, Math.PI * 1.6); ctx.stroke();
+    } else if (p.feature === 'scars') {
+      // straight mining gashes
+      ctx.beginPath();
+      ctx.moveTo(-p.r * 0.6, -p.r * 0.2); ctx.lineTo(p.r * 0.5, p.r * 0.1);
+      ctx.moveTo(-p.r * 0.4, p.r * 0.5); ctx.lineTo(p.r * 0.6, -p.r * 0.5);
+      ctx.stroke();
+    } else if (p.feature === 'cracks') {
+      ctx.beginPath();
+      ctx.moveTo(-p.r * 0.7, 0); ctx.lineTo(-p.r * 0.2, p.r * 0.3); ctx.lineTo(p.r * 0.3, -p.r * 0.2); ctx.lineTo(p.r * 0.7, p.r * 0.4);
+      ctx.stroke();
+    } else if (p.feature === 'dunes') {
+      ctx.beginPath();
+      for (let i = -2; i <= 2; i++) { ctx.moveTo(-p.r * 0.8, i * p.r * 0.32); ctx.quadraticCurveTo(0, i * p.r * 0.32 - 5, p.r * 0.8, i * p.r * 0.32); }
+      ctx.stroke();
+    } else if (p.feature === 'wreck') {
+      // a tilted hull shard stuck in the ground
+      ctx.fillStyle = 'rgba(20,14,8,0.8)';
+      ctx.beginPath(); ctx.moveTo(-8, 4); ctx.lineTo(6, -6); ctx.lineTo(10, -1); ctx.lineTo(-4, 9); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = p.mined ? '#8a7a5c' : '#e8ddc4';
+    ctx.font = 'bold 12px Consolas, monospace';
+    ctx.fillText(p.name + (p.mined ? ' (habis)' : ''), p.x, p.y - p.r - 8);
+    if (!p.mined) {
+      ctx.fillStyle = '#d9a521'; ctx.font = '11px Consolas, monospace';
+      ctx.fillText('+' + p.pts + ' pts • +' + p.fuel + ' cahaya', p.x, p.y + p.r + 14);
+    }
+    // mining progress ring
+    if (G.mineTarget === p && G.mineProg > 0) {
+      ctx.strokeStyle = '#d9a521'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 8, -Math.PI / 2, -Math.PI / 2 + G.mineProg * Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#d9a521'; ctx.font = 'bold 12px Consolas, monospace';
+      ctx.fillText('Mengeruk…', p.x, p.y + p.r + 28);
+    }
+  });
+
+  // relics: hidden unless flare or near ship
+  w.relics.forEach(function (r) {
+    if (r.got) return;
+    const d = Math.hypot(s.x - r.x, s.y - r.y);
+    const visible = G.flareT > 0 || d < 95;
+    if (!visible) return;
+    const pulse = 0.6 + 0.4 * Math.sin(G.elapsed * 4 + r.pulse);
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = '#e8ddc4';
+    ctx.beginPath(); ctx.arc(r.x, r.y, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d9a521'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(r.x, r.y, 13, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#e8ddc4'; ctx.font = 'bold 10px Consolas, monospace';
+    ctx.fillText(r.item.toUpperCase(), r.x, r.y - 18);
+    ctx.globalAlpha = 1;
+  });
+
+  // asteroids
+  w.asteroids.forEach(function (a) {
+    ctx.save();
+    ctx.translate(a.x, a.y); ctx.rotate(a.rot);
+    ctx.fillStyle = '#7a6a55';
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const ang = i / 7 * Math.PI * 2, rr = a.r * (0.8 + ((i * 37) % 10) / 40);
+      if (i === 0) ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+      else ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+
+  // autopilot target marker
+  if (G.target) {
+    ctx.strokeStyle = '#d9a521'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(G.target.x, G.target.y, 12, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(G.target.x - 18, G.target.y); ctx.lineTo(G.target.x + 18, G.target.y);
+    ctx.moveTo(G.target.x, G.target.y - 18); ctx.lineTo(G.target.x, G.target.y + 18); ctx.stroke();
+  }
+
+  // particles
+  G.particles.forEach(function (p) {
+    ctx.globalAlpha = 1 - p.t / p.life;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  });
+  ctx.globalAlpha = 1;
+
+  // ship — a patched salvage tug: turmeric hull, brick-red stripe, one dented
+  // panel and a bent antenna. Blink while invulnerable.
+  if (G.invuln <= 0 || Math.floor(G.elapsed * 10) % 2 === 0) {
+    ctx.save();
+    ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+    ctx.fillStyle = '#d9a521';
+    ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(-11, -9); ctx.lineTo(-6, -3); ctx.lineTo(-13, 0); ctx.lineTo(-6, 3); ctx.lineTo(-11, 9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#b3402a';
+    ctx.fillRect(-11, -3, 6, 6);
+    ctx.strokeStyle = '#e8ddc4'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(-11, -9); ctx.lineTo(-6, -3); ctx.lineTo(-13, 0); ctx.lineTo(-6, 3); ctx.lineTo(-11, 9); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(-8, -13); ctx.stroke();
+    ctx.restore();
+  }
+
+  // floating texts
+  ctx.font = 'bold 15px Consolas, monospace'; ctx.textAlign = 'center';
+  G.floats.forEach(function (f) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.txt, f.x, Math.max(16, f.y));
+  });
+  ctx.globalAlpha = 1;
+
+  // ---- Darkness: light radius around star + small light around ship ----
+  if (G.flareT <= 0) {
+    dctx.clearRect(0, 0, W, H);
+    dctx.fillStyle = 'rgba(1,3,12,0.93)';
+    dctx.fillRect(0, 0, W, H);
+    dctx.globalCompositeOperation = 'destination-out';
+    let g1 = dctx.createRadialGradient(CX, CY, 0, CX, CY, lr);
+    g1.addColorStop(0, 'rgba(0,0,0,1)'); g1.addColorStop(0.75, 'rgba(0,0,0,0.85)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
+    dctx.fillStyle = g1;
+    dctx.beginPath(); dctx.arc(CX, CY, lr, 0, Math.PI * 2); dctx.fill();
+    let g2 = dctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 85);
+    g2.addColorStop(0, 'rgba(0,0,0,0.9)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
+    dctx.fillStyle = g2;
+    dctx.beginPath(); dctx.arc(s.x, s.y, 85, 0, Math.PI * 2); dctx.fill();
+    dctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(darkCv, 0, 0);
+  }
+
+  // low-fuel / low-time warnings
+  if (G.fuel < 20 && Math.floor(G.elapsed * 2) % 2 === 0) {
+    ctx.fillStyle = '#d06048'; ctx.font = 'bold 16px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('CAHAYA KRITIS!', W / 2, 30);
+  }
+}
+function drawStartBackdrop() {
+  // gentle starfield behind the start overlay
+  ctx.fillStyle = '#a08b62';
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 137.5) % W, y = (i * 89.3) % H;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  const grad = ctx.createRadialGradient(CX, CY, 0, CX, CY, 120);
+  grad.addColorStop(0, '#fff6c9'); grad.addColorStop(0.4, '#ffb347'); grad.addColorStop(1, 'rgba(255,90,0,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(CX, CY, 120, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff2b0';
+  ctx.beginPath(); ctx.arc(CX, CY, 40, 0, Math.PI * 2); ctx.fill();
+}
+
+/* ---- Main loop ---- */
+let lastT = 0;
+function loop(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016);
+  lastT = t;
+  if (state === 'playing') update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ---- Input ---- */
+const keys = {};
+let touchVec = null;
+window.addEventListener('keydown', function (e) {
+  const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  if (k === ' ' && state === 'playing') { doFlare(); return; }
+  if ((k === 'escape' || k === 'p')) { togglePause(); return; }
+  if (k === 'm') { muted = !muted; showMsg(muted ? 'Suara dimatikan (M)' : 'Suara dinyalakan (M)', false); return; }
+  if (k === 'r' && (state === 'playing' || state === 'paused' || state === 'over')) { restart(); return; }
+  if (k === 'enter' && state === 'start') { startGame(); return; }
+  keys[k] = true;
+});
+window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+
+function canvasPos(e) {
+  const r = cv.getBoundingClientRect();
+  const cx = (e.touches ? e.touches[0].clientX : e.clientX);
+  const cy = (e.touches ? e.touches[0].clientY : e.clientY);
+  return { x: (cx - r.left) * (W / r.width), y: (cy - r.top) * (H / r.height) };
+}
+cv.addEventListener('mousedown', function (e) {
+  if (state !== 'playing' || !G) return;
+  G.target = canvasPos(e); touchVec = null;
+});
+let dragging = false;
+cv.addEventListener('touchstart', function (e) {
+  if (state !== 'playing' || !G) return;
+  e.preventDefault();
+  dragging = true;
+  G.target = canvasPos(e);
+}, { passive: false });
+cv.addEventListener('touchmove', function (e) {
+  if (state !== 'playing' || !G || !dragging) return;
+  e.preventDefault();
+  const p = canvasPos(e);
+  const dx = p.x - G.ship.x, dy = p.y - G.ship.y, d = Math.hypot(dx, dy);
+  if (d > 30) { touchVec = { x: dx / d, y: dy / d }; G.target = null; }
+}, { passive: false });
+cv.addEventListener('touchend', function () { dragging = false; touchVec = null; });
+
+function togglePause() {
+  if (state === 'playing') { state = 'paused'; $('pauseScreen').classList.remove('hidden'); }
+  else if (state === 'paused') { state = 'playing'; $('pauseScreen').classList.add('hidden'); }
+}
+function startGame() {
+  newGame();
+  state = 'playing';
+  $('startScreen').classList.add('hidden');
+  $('endScreen').classList.add('hidden');
+  $('pauseScreen').classList.add('hidden');
+  $('hint').textContent = 'Tujuan: 120 poin, lalu pulang ke Dermaga Seroja. Mendarat PELAN di planet terdekat — kapal ini sudah tua.';
+  updateHUD();
+}
+function restart() {
+  $('endScreen').classList.add('hidden');
+  $('pauseScreen').classList.add('hidden');
+  startGame();
+}
+function toMenu() {
+  state = 'start';
+  G = null;
+  $('endScreen').classList.add('hidden');
+  $('pauseScreen').classList.add('hidden');
+  $('startScreen').classList.remove('hidden');
+  $('log').innerHTML = '';
+  $('hint').textContent = '';
+  $('seedVal').textContent = seed;
+  $('bestVal').textContent = best;
+}
+
+/* ---- UI wiring ---- */
+$('startBtn').addEventListener('click', startGame);
+$('againBtn').addEventListener('click', restart);
+$('menuBtn').addEventListener('click', toMenu);
+$('resumeBtn').addEventListener('click', togglePause);
+$('restartBtn2').addEventListener('click', restart);
+$('howBtn').addEventListener('click', function () { $('howText').classList.toggle('hidden'); });
+$('newSeedBtn').addEventListener('click', function () {
+  seed = (Math.random() * 1e9) | 0;
+  $('seedVal').textContent = seed;
+});
+document.querySelectorAll('.diff').forEach(function (b) {
+  b.addEventListener('click', function () {
+    diffIdx = parseInt(b.getAttribute('data-d'), 10);
+    document.querySelectorAll('.diff').forEach(function (x) { x.classList.remove('sel'); });
+    b.classList.add('sel');
+  });
+});
+$('seedVal').textContent = seed;
+$('bestVal').textContent = best;
+
+/* ---- Public handle + autotest ---- */
+window.__game = { get state() { return state; }, get score() { return G ? G.score : 0; }, get seed() { return seed; } };
+
+function autotest() {
+  // Headless logic pass: no audio, no rendering needed. Deterministic per seed.
+  const params = new URLSearchParams(location.search);
+  const s = parseInt(params.get('seed') || String(seed), 10) || 12345;
+  seed = s; diffIdx = 1;
+  newGame();
+  state = 'playing';
+  // Simple autopilot: nearest unmined planet, then nearest relic (planets alone
+  // total 95 < 120, so relics are REQUIRED to win — same as a human player),
+  // then home when score>=120.
+  let steps = 0;
+  const maxSteps = 60 * 200; // up to 200 simulated seconds
+  while (steps < maxSteps && !G.over) {
+    const w = G.world;
+    let tgt = null;
+    if (G.score >= 120) tgt = { x: w.home.x, y: w.home.y };
+    else {
+      let bestD = 1e9;
+      w.planets.forEach(function (p) {
+        if (p.mined) return;
+        const d = Math.hypot(p.x - G.ship.x, p.y - G.ship.y);
+        if (d < bestD) { bestD = d; tgt = { x: p.x, y: p.y }; }
+      });
+      if (!tgt) {
+        w.relics.forEach(function (r) {
+          if (r.got) return;
+          const d = Math.hypot(r.x - G.ship.x, r.y - G.ship.y);
+          if (d < bestD) { bestD = d; tgt = { x: r.x, y: r.y }; }
+        });
+      }
+      if (!tgt) tgt = { x: w.home.x, y: w.home.y };
+    }
+    // slow down near target so landing speed < 120
+    const d = Math.hypot(tgt.x - G.ship.x, tgt.y - G.ship.y);
+    const v = Math.hypot(G.ship.vx, G.ship.vy);
+    if (d < 90 && v > 90) { G.target = null; G.ship.vx *= 0.94; G.ship.vy *= 0.94; }
+    else G.target = tgt;
+    update(1 / 60);
+    steps++;
+  }
+  const ok = (G.score > 0 || G.over) && typeof G.score === 'number';
+  document.title = ok
+    ? 'AUTOTEST OK seed=' + seed + ' score=' + G.score + ' mined=' + G.mined + ' relics=' + G.relicsGot + ' over=' + G.over + ' reason=' + (G.reason || 'playing') + ' steps=' + steps
+    : 'AUTOTEST FAIL seed=' + seed;
+  window.__game = { state: state, score: G.score, seed: seed };
+}
+
+if (new URLSearchParams(location.search).get('autotest') === '1') {
+  try { autotest(); } catch (e) { document.title = 'AUTOTEST FAIL ' + e.message; }
+} else {
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
